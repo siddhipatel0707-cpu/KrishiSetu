@@ -30,7 +30,6 @@ export default function LoginPage() {
   const [password, setPassword]         = useState("");
   const [resetEmail, setResetEmail]     = useState("");
   const [showReset, setShowReset]       = useState(false);
-  const [error, setError]               = useState<string | null>(null);
   const [submitting, setSubmitting]     = useState(false);
 
   // these just track whether each password box shows dots or plain text
@@ -49,7 +48,6 @@ export default function LoginPage() {
   // Validate role selected before any auth attempt (Sign Up only)
   const requireRole = (): boolean => {
     if (!selectedRole) {
-      setError("Please select your role before continuing.");
       toast.error("Please select your role first.");
       return false;
     }
@@ -60,15 +58,21 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     // role is only required when signing up, not logging in
     if (isSignUp && !requireRole()) return;
-    setError(null);
     setSubmitting(true);
     try {
         await loginWithGoogle(isSignUp ? selectedRole! : (undefined as any));
         toast.success("Successfully logged in with Google!");
         setLocation("/dashboard");
       } catch (err: any) {
-        setError(err.message || "Google login failed");
-        toast.error(err.message || "Google login failed");
+        // check the firebase error code and show a nicer message instead of the raw one
+        if (err.code && err.code.includes("auth/invalid-credential")) {
+          toast.error("Incorrect email or password.");
+        } else if (err.code && err.code.includes("auth/email-already-in-use")) {
+          toast.error("This email is already registered. Please sign in.");
+        } else {
+          // anything else we didn't specifically handle, just show a generic message
+          toast.error("Authentication failed. Please try again.");
+        }
     } finally {
       setSubmitting(false);
     }
@@ -78,7 +82,6 @@ export default function LoginPage() {
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSignUp && !requireRole()) return;
-    setError(null);
     setSubmitting(true);
 
     const trimmedEmail    = email.trim();
@@ -96,8 +99,16 @@ export default function LoginPage() {
       }
       setLocation("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Authentication failed");
-      toast.error(err.message || "Authentication failed");
+      const errorText = (err.code || "") + " " + (err.message || "");
+      // same idea as above - look at the error code and pick a friendly message
+      if (errorText.includes("auth/invalid-credential")) {
+        toast.error("Incorrect email or password.");
+      } else if (errorText.includes("auth/email-already-in-use")) {
+        toast.error("This email is already registered. Please sign in.");
+      } else {
+        // fallback for stuff like the "Name is required" error thrown above
+        toast.error("Authentication failed. Please try again.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -107,12 +118,10 @@ export default function LoginPage() {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isFirebaseConfigured || !auth) {
-      setError("Firebase is not configured yet. Set the VITE_FIREBASE_* values in .env first.");
       toast.error("Firebase is not configured yet.");
       return;
     }
 
-    setError(null);
     setSubmitting(true);
 
     // fix: trim email before sending reset link.
@@ -123,7 +132,6 @@ export default function LoginPage() {
       toast.success("Password reset email sent!");
       setShowReset(false);
     } catch (err: any) {
-      setError(err.message || "Failed to send reset email");
       toast.error(err.message || "Failed to send reset email");
     } finally {
       setSubmitting(false);
@@ -150,7 +158,7 @@ export default function LoginPage() {
         {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
         <button
           className="text-primary font-semibold hover:underline"
-          onClick={() => { setIsSignUp(!isSignUp); setError(null); }}
+          onClick={() => setIsSignUp(!isSignUp)}
         >
           {isSignUp ? "Sign In" : "Sign Up"}
         </button>
@@ -175,7 +183,6 @@ export default function LoginPage() {
                   onClick={() => {
                     setSelectedRole(r.value);
                     sessionStorage.setItem("krishisetu_pending_role", r.value);
-                    setError(null);
                   }}
                   className={`flex flex-col items-center gap-1 p-3 rounded-lg border text-sm transition-colors
                     ${selectedRole === r.value
@@ -329,10 +336,6 @@ export default function LoginPage() {
 
         </CardContent>
       </Card>
-
-      {error && (
-        <div className="text-destructive mt-4 text-center text-sm max-w-md">{error}</div>
-      )}
     </div>
   );
 }
