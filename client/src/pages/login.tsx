@@ -7,15 +7,13 @@ import { useLocation } from "wouter";
 import { useAuth, UserRole } from "@/hooks/useAuth";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
-import { Eye, EyeOff } from "lucide-react";
 
-// ─── Role options ─────────────────────────────────────────────────────────────
-// note: these are only used on the Sign Up side now, Login doesn't need a role
+// role options
 const ROLES: { value: UserRole; label: string; icon: string; desc: string }[] = [
   { value: "farmer",      label: "Farmer",      icon: "🌾", desc: "Register & track produce"  },
-  { value: "distributor", label: "Distributor",  icon: "🚚", desc: "Manage supply chain"       },
-  { value: "retailer",    label: "Retailer",     icon: "🏪", desc: "Source verified products"  },
-  { value: "consumer",    label: "Consumer",     icon: "🧑", desc: "Verify product origin"     },
+  { value: "distributor", label: "Distributor", icon: "🚚", desc: "Manage supply chain"       },
+  { value: "retailer",    label: "Retailer",    icon: "🏪", desc: "Source verified products"  },
+  { value: "consumer",    label: "Consumer",    icon: "🧑", desc: "Verify product origin"     },
 ];
 
 export default function LoginPage() {
@@ -34,11 +32,6 @@ export default function LoginPage() {
   const [error, setError]               = useState<string | null>(null);
   const [submitting, setSubmitting]     = useState(false);
 
-  // these just track whether each password box shows dots or plain text
-  // keeping them separate so toggling one doesn't affect the other
-  const [showPassword, setShowPassword]           = useState(false);
-  const [showResetPassword, setShowResetPassword] = useState(false);
-
   const [, setLocation] = useLocation();
 
   useEffect(() => {
@@ -47,7 +40,6 @@ export default function LoginPage() {
     }
   }, [user, loading, setLocation]);
 
-  // ── Validate role selected before any auth attempt (Sign Up only) ─────────
   const requireRole = (): boolean => {
     if (!selectedRole) {
       setError("Please select your role before continuing.");
@@ -57,9 +49,7 @@ export default function LoginPage() {
     return true;
   };
 
-  // ── Google sign-in ────────────────────────────────────────────────────────
   const handleGoogleLogin = async () => {
-    // role is only required when signing up, not logging in
     if (isSignUp && !requireRole()) return;
     setError(null);
     setSubmitting(true);
@@ -75,17 +65,13 @@ export default function LoginPage() {
     }
   };
 
-  // ── Email sign-in / sign-up ───────────────────────────────────────────────
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSignUp && !requireRole()) return;
     setError(null);
     setSubmitting(true);
 
-    // Fix: trim whitespace from all text fields before submitting to prevent
-    // duplicate accounts (e.g. "alice " vs "alice") and login mismatches.
     const trimmedEmail    = email.trim();
-    
     const trimmedName     = name.trim();
 
     try {
@@ -106,7 +92,6 @@ export default function LoginPage() {
     }
   };
 
-  // ── Password reset ────────────────────────────────────────────────────────
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isFirebaseConfigured || !auth) {
@@ -117,8 +102,6 @@ export default function LoginPage() {
 
     setError(null);
     setSubmitting(true);
-
-    // Fix: trim email before sending reset link.
     const trimmedResetEmail = resetEmail.trim();
 
     try {
@@ -133,7 +116,6 @@ export default function LoginPage() {
     }
   };
 
-  // ── Loading guard — shows while getRedirectResult() resolves ─────────────
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-3">
@@ -160,8 +142,6 @@ export default function LoginPage() {
       </p>
 
       <Card className="w-full max-w-md bg-card text-card-foreground shadow-md rounded-md">
-
-        {/* ── Step 1: Role selection — Sign Up view only, Login skips straight to Step 2 ── */}
         {isSignUp && (
           <CardContent className="pt-6 pb-2">
             <p className="text-sm font-semibold text-foreground mb-2">
@@ -195,7 +175,6 @@ export default function LoginPage() {
           </CardContent>
         )}
 
-        {/* ── Sign-in method ── */}
         <CardHeader className="pb-0 pt-2">
           <p className="text-sm font-semibold text-foreground mb-2">
             {isSignUp ? "2. Sign in" : "Sign in"}
@@ -223,8 +202,6 @@ export default function LoginPage() {
         </CardHeader>
 
         <CardContent className="pt-4">
-
-          {/* ── Forgot password form ── */}
           {showReset && (
             <form onSubmit={handleResetPassword} className="space-y-4">
               <p className="text-sm text-muted-foreground">
@@ -237,10 +214,6 @@ export default function LoginPage() {
                 onChange={(e) => setResetEmail(e.target.value)}
                 required
               />
-
-              {/* this reset form doesn't actually have a password field to type in,
-                  it's just here in case we need it later - leaving toggle state above unused for now */}
-
               <div className="flex gap-2">
                 <Button type="submit" className="flex-1" disabled={submitting}>
                   {submitting ? "Sending…" : "Send reset link"}
@@ -257,7 +230,6 @@ export default function LoginPage() {
             </form>
           )}
 
-          {/* ── Google tab ── */}
           {tab === "google" && !showReset && (
             <Button
               type="button"
@@ -271,7 +243,6 @@ export default function LoginPage() {
             </Button>
           )}
 
-          {/* ── Email tab ── */}
           {tab === "email" && !showReset && (
             <form onSubmit={handleEmailAuth} className="space-y-4">
               {isSignUp && (
@@ -290,27 +261,13 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-
-              {/* password field with a little eye button to show/hide it */}
-              <div className="relative">
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                >
-                  {/* swap the icon based on state, that's it */}
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-
+              <Input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
               <Button
                 type="submit"
                 className="w-full bg-primary text-primary-foreground hover:bg-green-700 transition-colors rounded-md py-2 font-semibold"
@@ -329,10 +286,8 @@ export default function LoginPage() {
               )}
             </form>
           )}
-
         </CardContent>
       </Card>
-
       {error && (
         <div className="text-destructive mt-4 text-center text-sm max-w-md">{error}</div>
       )}
